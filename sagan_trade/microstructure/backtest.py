@@ -77,6 +77,7 @@ class LOBBacktester:
         reports: list[ExecutionReport] = []
         market_trades: list[Trade] = []
         strategy_trades: list[Trade] = []
+        strategy_order_ids: set[str] = set()
         processed = 0
 
         # The generator maintains a private background-book reference. Replay
@@ -98,6 +99,12 @@ class LOBBacktester:
                     event.side, event.quantity, order_id=event.order_id
                 )
                 market_trades.extend(report.trades)
+                strategy_trades.extend(
+                    trade
+                    for trade in report.trades
+                    if trade.maker_order_id in strategy_order_ids
+                    or trade.taker_order_id in strategy_order_ids
+                )
             processed += 1
             snapshot = book.snapshot(depth=generator.config.depth_levels)
             for intent in strategy.on_book(snapshot) or ():
@@ -111,6 +118,8 @@ class LOBBacktester:
                         post_only=intent.post_only,
                     )
                 reports.append(report)
+                if report.resting_quantity:
+                    strategy_order_ids.add(report.order_id)
                 strategy_trades.extend(report.trades)
 
         return LOBBacktestResult(

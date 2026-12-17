@@ -118,6 +118,38 @@ def test_backtester_uses_strategy_intents_against_replayed_book():
     assert result == replay
 
 
+class RestingAsk:
+    def __init__(self):
+        self.submitted = False
+
+    def on_book(self, book):
+        if not self.submitted and book.best_ask is not None:
+            self.submitted = True
+            return [OrderIntent(Side.SELL, 5, "limit", limit_price=book.best_ask)]
+        return []
+
+
+def test_backtester_attributes_later_passive_fills_to_strategy():
+    config = SyntheticLOBConfig(
+        seed=11,
+        depth_levels=2,
+        base_depth=10,
+        limit_order_probability=0.0,
+        cancel_probability=0.0,
+        market_order_probability=1.0,
+        mean_order_size=1_000,
+        volatility=0.0,
+        order_size_sigma=0.0,
+        market_order_persistence=0.999,
+    )
+    result = LOBBacktester().run(SyntheticLOBGenerator(config), RestingAsk(), 3)
+    assert result.strategy_filled_quantity >= 5
+    assert any(
+        trade.maker_order_id.startswith("SAGAN-")
+        for trade in result.strategy_trades
+    )
+
+
 def test_ioc_limit_does_not_rest_unfilled_quantity():
     book = OrderBook()
     book.submit_limit("sell", 100.00, 2, order_id="ask")
