@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 import random
+from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import Enum
-from typing import Iterator, Optional
 
 from .orderbook import BookSnapshot, OrderBook, Side
 
@@ -64,10 +64,10 @@ class SyntheticLOBConfig:
 class SyntheticEvent:
     event_type: EventType
     timestamp_ns: int
-    side: Optional[Side] = None
-    price: Optional[float] = None
+    side: Side | None = None
+    price: float | None = None
     quantity: int = 0
-    order_id: Optional[str] = None
+    order_id: str | None = None
 
 
 class SyntheticLOBGenerator:

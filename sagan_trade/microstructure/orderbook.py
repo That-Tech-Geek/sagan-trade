@@ -7,10 +7,10 @@ claim to model hidden orders, venue-specific matching rules, fees, or latency.
 
 from __future__ import annotations
 
+import math
 from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
 
 
 class Side(str, Enum):
@@ -50,7 +50,7 @@ class ExecutionReport:
     side: Side
     requested_quantity: int
     filled_quantity: int
-    average_fill_price: Optional[float]
+    average_fill_price: float | None
     trades: tuple[Trade, ...]
     resting_quantity: int
     status: str
@@ -66,24 +66,24 @@ class BookSnapshot:
     tick_size: float
     bids: tuple[tuple[float, int], ...]
     asks: tuple[tuple[float, int], ...]
-    last_trade_price: Optional[float]
+    last_trade_price: float | None
 
     @property
-    def best_bid(self) -> Optional[float]:
+    def best_bid(self) -> float | None:
         return self.bids[0][0] if self.bids else None
 
     @property
-    def best_ask(self) -> Optional[float]:
+    def best_ask(self) -> float | None:
         return self.asks[0][0] if self.asks else None
 
     @property
-    def mid_price(self) -> Optional[float]:
+    def mid_price(self) -> float | None:
         if self.best_bid is None or self.best_ask is None:
             return None
         return (self.best_bid + self.best_ask) / 2.0
 
     @property
-    def spread(self) -> Optional[float]:
+    def spread(self) -> float | None:
         if self.best_bid is None or self.best_ask is None:
             return None
         return self.best_ask - self.best_bid
@@ -110,15 +110,15 @@ class OrderBook:
     """Single-instrument LOB with FIFO priority within each price level."""
 
     def __init__(self, tick_size: float = 0.01) -> None:
-        if tick_size <= 0:
-            raise ValueError("tick_size must be positive")
+        if not math.isfinite(tick_size) or tick_size <= 0:
+            raise ValueError("tick_size must be finite and positive")
         self.tick_size = float(tick_size)
         self._state = _OrderBookState()
         self._sequence = 0
         self._trade_sequence = 0
         self._next_order_id = 1
         self.timestamp_ns = 0
-        self.last_trade_price: Optional[float] = None
+        self.last_trade_price: float | None = None
 
     def advance_time(self, timestamp_ns: int) -> None:
         if timestamp_ns < self.timestamp_ns:
@@ -126,8 +126,8 @@ class OrderBook:
         self.timestamp_ns = int(timestamp_ns)
 
     def _to_ticks(self, price: float) -> int:
-        if price <= 0:
-            raise ValueError("price must be positive")
+        if not math.isfinite(price) or price <= 0:
+            raise ValueError("price must be finite and positive")
         ticks = round(float(price) / self.tick_size)
         aligned = ticks * self.tick_size
         if abs(aligned - float(price)) > max(1e-9, self.tick_size * 1e-7):
@@ -145,7 +145,7 @@ class OrderBook:
     def _levels(self, side: Side) -> dict[int, deque[str]]:
         return self._state.bids if side is Side.BUY else self._state.asks
 
-    def _best_ticks(self, side: Side) -> Optional[int]:
+    def _best_ticks(self, side: Side) -> int | None:
         levels = self._levels(side)
         return (max(levels) if side is Side.BUY else min(levels)) if levels else None
 
@@ -162,7 +162,7 @@ class OrderBook:
         side: Side,
         quantity: int,
         taker_order_id: str,
-        limit_ticks: Optional[int] = None,
+        limit_ticks: int | None = None,
     ) -> tuple[Trade, ...]:
         remaining = quantity
         trades: list[Trade] = []
@@ -210,7 +210,7 @@ class OrderBook:
         price: float,
         quantity: int,
         *,
-        order_id: Optional[str] = None,
+        order_id: str | None = None,
         post_only: bool = False,
         allow_resting: bool = True,
     ) -> ExecutionReport:
@@ -255,7 +255,7 @@ class OrderBook:
         return ExecutionReport(order_id, side, quantity, filled, average, trades, resting, status)
 
     def submit_market(
-        self, side: Side | str, quantity: int, *, order_id: Optional[str] = None
+        self, side: Side | str, quantity: int, *, order_id: str | None = None
     ) -> ExecutionReport:
         side = Side(side)
         if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity <= 0:
