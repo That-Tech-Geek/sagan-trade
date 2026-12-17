@@ -57,6 +57,13 @@ except ImportError:
     SaganFirestore = None  # type: ignore[misc,assignment]
 from sagan.simulator import HawkesLOBSimulator
 
+from .market_microstructure import (
+    analyze_portfolio,
+    simulate_price_range,
+    simulate_price_range_gbm,
+    simulate_price_range_merton,
+    visualize_stock_insights,
+)
 from .microstructure import (
     BookSnapshot,
     EventType,
@@ -74,13 +81,6 @@ from .microstructure import (
     Trade,
 )
 
-from .market_microstructure import (
-    analyze_portfolio,
-    simulate_price_range,
-    simulate_price_range_gbm,
-    simulate_price_range_merton,
-    visualize_stock_insights,
-)
 from .portfolio_optimization import (
     BlackLittermanOptimizer,
     HierarchicalRiskParity,
