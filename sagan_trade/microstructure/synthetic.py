@@ -35,14 +35,32 @@ class SyntheticLOBConfig:
     seed: int = 42
 
     def __post_init__(self) -> None:
+        numeric_values = (
+            self.initial_mid,
+            self.tick_size,
+            self.event_rate_per_second,
+            self.mean_order_size,
+            self.volatility,
+            self.order_size_sigma,
+            self.market_order_persistence,
+        )
+        if any(not math.isfinite(value) for value in numeric_values):
+            raise ValueError("numeric configuration values must be finite")
         if self.initial_mid <= 0 or self.tick_size <= 0:
             raise ValueError("initial_mid and tick_size must be positive")
         if abs(round(self.initial_mid / self.tick_size) * self.tick_size - self.initial_mid) > 1e-8:
             raise ValueError("initial_mid must be aligned to tick_size")
+        integer_values = (self.depth_levels, self.base_depth, self.spread_ticks)
+        if any(not isinstance(value, int) or isinstance(value, bool) for value in integer_values):
+            raise ValueError("depth_levels, base_depth, and spread_ticks must be integers")
         if self.depth_levels < 1 or self.base_depth < 1 or self.spread_ticks < 2:
             raise ValueError(
                 "depth_levels and base_depth must be positive; spread_ticks must be >= 2"
             )
+        mid_ticks = round(self.initial_mid / self.tick_size)
+        minimum_bid_ticks = self.spread_ticks // 2 + self.depth_levels - 1
+        if mid_ticks - minimum_bid_ticks <= 0:
+            raise ValueError("initial_mid is too low for the configured spread and depth")
         if self.event_rate_per_second <= 0 or self.mean_order_size <= 0:
             raise ValueError("event rate and mean order size must be positive")
         if self.volatility < 0 or self.order_size_sigma < 0:
@@ -132,8 +150,8 @@ class SyntheticLOBGenerator:
         return self.config.initial_mid
 
     def generate_events(self, n_events: int) -> Iterator[SyntheticEvent]:
-        if n_events < 0:
-            raise ValueError("n_events cannot be negative")
+        if not isinstance(n_events, int) or isinstance(n_events, bool) or n_events < 0:
+            raise ValueError("n_events must be a non-negative integer")
         # Keep a private reference book for generating coherent background prices.
         # Consumers replay the emitted events into their own matching engine.
         working_book = self._reference_book

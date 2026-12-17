@@ -261,6 +261,8 @@ class OrderBook:
         if not isinstance(quantity, int) or isinstance(quantity, bool) or quantity <= 0:
             raise ValueError("quantity must be a positive integer")
         order_id = order_id or self._new_id()
+        if order_id in self._state.orders:
+            raise ValueError(f"duplicate live order_id: {order_id}")
         self._sequence += 1
         trades = self._match(side, quantity, order_id)
         filled = sum(t.quantity for t in trades)

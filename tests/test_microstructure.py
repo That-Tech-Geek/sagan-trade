@@ -129,6 +129,36 @@ def test_ioc_limit_does_not_rest_unfilled_quantity():
     assert not book.snapshot().bids
 
 
+def test_external_order_inventory_tracks_partial_and_full_market_fills():
+    config = SyntheticLOBConfig(seed=123, volatility=0.8)
+    generator = SyntheticLOBGenerator(config)
+    events = list(generator.generate_events(2_000))
+    added_ids = {
+        event.order_id
+        for event in events
+        if event.event_type is EventType.ADD_LIMIT
+    }
+    active_ids = set(generator._active_external_orders)
+    live_external_ids = {
+        order_id for order_id in added_ids if generator._reference_book.has_order(order_id)
+    }
+    assert active_ids == live_external_ids
+
+
+def test_market_order_cannot_reuse_a_live_limit_order_id():
+    book = OrderBook()
+    book.submit_limit("sell", 100.00, 10, order_id="reserved")
+    with pytest.raises(ValueError, match="duplicate live order_id"):
+        book.submit_market("buy", 1, order_id="reserved")
+
+
+def test_config_rejects_invalid_depth_geometry_and_non_integer_depth():
+    with pytest.raises(ValueError, match="too low"):
+        SyntheticLOBConfig(initial_mid=0.02, tick_size=0.01, depth_levels=5)
+    with pytest.raises(ValueError, match="must be integers"):
+        SyntheticLOBConfig(depth_levels=2.5)
+
+
 def test_snapshot_and_intents_are_json_friendly():
     book = OrderBook()
     book.submit_limit("sell", 100.00, 10, order_id="ask")
