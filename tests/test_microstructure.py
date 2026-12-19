@@ -144,9 +144,7 @@ def test_backtester_attributes_later_passive_fills_to_strategy():
     )
     result = LOBBacktester().run(SyntheticLOBGenerator(config), RestingAsk(), 3)
     assert result.strategy_filled_quantity >= 5
-    assert any(
-        trade.maker_order_id.startswith("SAGAN-") for trade in result.strategy_trades
-    )
+    assert any(trade.maker_order_id.startswith("SAGAN-") for trade in result.strategy_trades)
 
 
 def test_ioc_limit_does_not_rest_unfilled_quantity():
@@ -164,9 +162,7 @@ def test_external_order_inventory_tracks_partial_and_full_market_fills():
     config = SyntheticLOBConfig(seed=123, volatility=0.8)
     generator = SyntheticLOBGenerator(config)
     events = list(generator.generate_events(2_000))
-    added_ids = {
-        event.order_id for event in events if event.event_type is EventType.ADD_LIMIT
-    }
+    added_ids = {event.order_id for event in events if event.event_type is EventType.ADD_LIMIT}
     active_ids = set(generator._active_external_orders)
     live_external_ids = {
         order_id for order_id in added_ids if generator._reference_book.has_order(order_id)
