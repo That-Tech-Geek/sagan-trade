@@ -1,0 +1,18 @@
+# Keep the PyPI source distribution limited to package code and tests.
+include README.md
+include LICENSE
+recursive-include src *.py *.typed
+recursive-include tests *.py
+
+# Research projects, deployments, local integrations, and generated outputs
+# are maintained in the repository but are not part of the installable package.
+prune apps
+prune dashboard
+prune docs
+prune examples
+prune integrations
+prune research
+prune tools
+global-exclude credentials.json
+global-exclude *.pem *.key *.p12
+global-exclude *.exe
